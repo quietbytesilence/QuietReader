@@ -1,0 +1,21 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"><title>QuietReader</title><link rel="stylesheet" href="style.css"><script defer src="reader.js"></script></head><body>
+<main id="library">
+<header class="lib-header"><div class="brand"><span class="brand-icon">▱</span><span>QuietReader</span></div><button id="librarySettings" class="icon-btn" aria-label="Configurações">⚙︎</button></header>
+<div class="lib-heading"><div><h1>Biblioteca</h1><p id="count">Seus livros, no seu ritmo.</p></div><button id="add" class="primary" aria-label="Importar EPUB"><span>＋</span> Importar</button></div>
+<div class="search"><span>⌕</span><input id="filter" type="search" placeholder="Pesquisar título ou autor" aria-label="Pesquisar biblioteca"></div>
+<div class="filter-row"><select id="collectionFilter" aria-label="Filtrar coleção"><option value="">Todas as coleções</option></select><select id="sort" aria-label="Ordenar biblioteca"><option value="recent">Recentes</option><option value="title">Título</option><option value="author">Autor</option><option value="added">Importação</option><option value="progress">Progresso</option></select></div>
+<section id="continue" hidden><h2>Continuar lendo</h2><div id="continueCard"></div></section>
+<section class="list-section"><h2>Meus livros</h2><div id="bookList" class="book-grid"></div></section>
+<div id="empty" class="empty" hidden><div class="empty-book"><span>▱</span></div><h2>Uma estante à tua espera.</h2><p>Importa um EPUB para começar a leitura. Os livros permanecem no dispositivo.</p><button class="primary" id="emptyImport">Importar meu primeiro livro</button></div>
+</main>
+<main id="reader" hidden>
+<div id="viewport"><article id="flow" class="page-flow"></article></div>
+<div id="chrome" hidden>
+<div class="reader-top"><button id="goLibrary" aria-label="Voltar à biblioteca" class="icon-btn">‹</button><div><strong id="readerTitle"></strong><span id="chapterTitle"></span></div><button id="toggleBookmark" aria-label="Marcar página" class="icon-btn">♧</button></div>
+<div class="reader-bottom"><div class="progress-line"><span id="progressText">0%</span><span id="pageText" aria-label="Página atual e total de páginas"></span></div><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Progresso"><div class="reader-toolbar"><button id="tocBtn"><span>☷</span>Sumário</button><button id="marksBtn"><span>▤</span>Marcações</button><button id="searchBtn"><span>⌕</span>Buscar</button><button id="typeBtn"><span>Aa</span>Ajustes</button><button id="hideBtn"><span>⤢</span>Ocultar</button></div></div>
+</div>
+<div id="selection" hidden><div class="select-actions"><button id="selCopy">Copiar</button><button id="selMark">Marcar</button><button id="selNote">Nota</button><button id="selShare">Compartilhar</button></div></div>
+</main>
+<div id="overlay" hidden><div id="sheet" role="dialog" aria-modal="true"><div class="sheet-handle"></div><div class="sheet-header"><h2 id="sheetTitle"></h2><button id="sheetClose" class="icon-btn" aria-label="Fechar">×</button></div><div id="sheetContent"></div></div></div>
+<div id="toast" role="status" hidden></div><div id="busy" hidden><div class="spinner"></div><p id="busyText"></p></div>
+</body></html>

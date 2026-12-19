@@ -1,0 +1,17 @@
+# Histórico de versões
+
+## 0.2.0 — 18/12/2026
+
+- Contador global de páginas no formato `64 de 128`, exibido junto aos controles.
+- Medição incremental das seções em uma área de paginação invisível, sem bloquear o leitor durante todo o cálculo.
+- Estimativa provisória identificada pelo sinal ≈ quando ainda faltam seções a medir.
+- Recálculo ao mudar tipografia, margens, espaçamentos ou tamanho da tela.
+- Progresso percentual e cursor de navegação alinhados à contagem global.
+- Preservação do identificador Android e da assinatura da versão anterior.
+- Testes automatizados adicionais de paginação, fonte e transição entre capítulos.
+
+## 0.1.0 — 18/12/2026
+
+- Biblioteca EPUB local, importação Android, leitura paginada, temas, ajustes tipográficos.
+- Marcações, notas, sumário, pesquisa, marcadores, citações PNG e backup local.
+- Primeiro APK assinado e verificado.
