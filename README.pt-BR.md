@@ -1,4 +1,4 @@
-# QuietReader 0.3.0
+# QuietReader 0.3.1
 
 [English](README.md) · Português (Brasil)
 
@@ -17,6 +17,8 @@ Projeto de código aberto sob a licença MIT. Sem anúncios, rastreadores, conta
 5. Pressione e selecione um trecho: copie, marque (16 cores, 3 estilos), escreva uma nota ou compartilhe como texto/PNG. Em Marcações é possível localizar, editar e exportar trechos em Markdown.
 6. Na biblioteca, use o menu de cada livro para definir uma coleção ou removê-lo. O original não é alterado.
 7. Em Configurações, crie um backup ZIP antes de desinstalar ou trocar de aparelho. A restauração adiciona livros ausentes, preserva entradas existentes e restaura ajustes do backup.
+
+A tela permanece ligada por padrão durante a leitura, mesmo quando não há toques. Desative **Manter a tela ligada durante a leitura** nos ajustes para usar o tempo de bloqueio normal. Ao voltar à biblioteca ou colocar o app em segundo plano, o comportamento normal é restabelecido.
 
 ## Recursos e decisões
 

@@ -1,6 +1,7 @@
 "use strict";
 // Portuguese (source language) to English labels. Keep books and notes unmodified.
 const QUIET_EN={
+  "Manter a tela ligada durante a leitura": "Keep screen on while reading",
   "Autor desconhecido": "Unknown author",
   "Biblioteca": "Library",
   "Seus livros, no seu ritmo.": "Your books, at your pace.",

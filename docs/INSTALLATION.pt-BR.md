@@ -11,3 +11,5 @@ Requisitos: Android 8.0 (API 26) ou posterior, Android System WebView e EPUB 2/3
 5. Toque no centro da página para mostrar ou ocultar controles e nas laterais para virar páginas. Toque e mantenha o dedo sobre o texto para marcar ou compartilhar.
 
 A atualização deve ser assinada com a mesma chave da versão instalada. O identificador do aplicativo original foi mantido. Nunca desinstale para forçar uma atualização sem primeiro criar backup ZIP em Configurações. O backup não é criptografado e deve ser guardado em local confiável.
+
+Enquanto a janela de leitura estiver visível, a tela fica ligada por padrão. Nos ajustes, desative **Manter a tela ligada durante a leitura** para restaurar o tempo de inatividade do Android. Ao voltar à biblioteca ou sair do aplicativo, o tempo de bloqueio normal volta a valer. Ainda podes bloquear a tela manualmente.

@@ -22,7 +22,7 @@ function languageRow(onChange){
   select.onchange=()=>{settings.language=select.value;uiLanguage=resolveLanguage(settings.language);saveSettings();applyStaticLanguage();onChange?.()};
   row.append(select);return row
 }
-const DEFAULTS={language:"system",theme:"amoled",customBg:"#000000",customFg:"#ffffff",font:"serif",customFont:null,size:20,line:1.6,word:0,letter:0,paragraph:.85,margin:25,vpad:24,align:"left",weight:400,volume:false,swipe:true,brightness:-1,rememberHidden:true,hideOnOpen:true,markColor:"#F8D74E",markStyle:"highlight",quoteStyle:"black"};
+const DEFAULTS={language:"system",theme:"amoled",customBg:"#000000",customFg:"#ffffff",font:"serif",customFont:null,size:20,line:1.6,word:0,letter:0,paragraph:.85,margin:25,vpad:24,align:"left",weight:400,volume:false,keepScreenOn:true,swipe:true,brightness:-1,rememberHidden:true,hideOnOpen:true,markColor:"#F8D74E",markStyle:"highlight",quoteStyle:"black"};
 const THEMES={amoled:["#000000","#ffffff","Preto"],white:["#ffffff","#171717","Branco"],sepia:["#efe4cf","#49382a","Sépia"],gray:["#242424","#e5e5e5","Cinza"],green:["#dce6d8","#273c30","Verde"]};
 const COLORS=["#F8D74E","#F5A623","#E85D5D","#B93A48","#ED80B1","#A775E0","#745CE8","#447EDC","#48B5ED","#46D2CD","#36AC91","#64C66C","#B1CE6A","#A98B67","#9CA3AF","#F4F4F4"];
 const FONTS={serif:"Georgia,serif",sans:"system-ui,sans-serif",mono:"monospace",roboto:"Roboto,Arial,sans-serif",noto:"'Noto Serif',Georgia,serif",custom:"QuietCustom,serif"};
@@ -79,7 +79,7 @@ function bookMenu(b){
 function librarySettings(){
   const c=node("div"),list=node("div","sheet-list");
   list.append(button(tr("Importar livros (EPUB)"),()=>{closeSheet();N?.pick()}),button(tr("Preferências de leitura"),()=>openSettings()),button(tr("Exportar todas as anotações"),()=>exportNotes()),button(tr("Criar backup ZIP"),()=>{closeSheet();N?.backup()}),button(tr("Restaurar backup ZIP"),()=>{const d=node("div");d.append(node("p","",tr("A restauração adiciona livros ausentes e recupera preferências. Livros já existentes e suas marcações são preservados.")));d.append(button(tr("Selecionar backup"),()=>{closeSheet();N?.restore()},"primary full"));sheet(tr("Restaurar biblioteca"),d)}));
-  c.append(languageRow(()=>{if(!book)renderLibrary();librarySettings()}),list,node("div","section-label","QuietReader 0.3.0"),node("p","muted",tr("Leitor EPUB offline. Nenhum acesso à rede. Livros e anotações são locais. Cria backups antes de desinstalar o aplicativo.")));sheet(tr("Configurações"),c)
+  c.append(languageRow(()=>{if(!book)renderLibrary();librarySettings()}),list,node("div","section-label","QuietReader 0.3.1"),node("p","muted",tr("Leitor EPUB offline. Nenhum acesso à rede. Livros e anotações são locais. Cria backups antes de desinstalar o aplicativo.")));sheet(tr("Configurações"),c)
 }
 function openBook(b){
   if(book)savePosition();
@@ -90,7 +90,7 @@ function openBook(b){
   loadChapter(clamp(Number(pos.chapter)||0,0,b.chapters.length-1),pos);
 }
 function closeBook(){
-  if(!book)return;savePosition();resetPageIndex();book=null;searchHit=null;N?.readMode(false,false,false);N?.brightness(-1);$("flow").replaceChildren();closeSheet();clearSelection();getState();renderLibrary()
+  if(!book)return;savePosition();resetPageIndex();book=null;searchHit=null;N?.readMode(false,false,false,false);N?.brightness(-1);$("flow").replaceChildren();closeSheet();clearSelection();getState();renderLibrary()
 }
 function back(){if(!$("overlay").hidden){cancelSheet();return}if(book){if(selection){clearSelection();return}if(hidden){hidden=false;applyChrome(true);return}closeBook();return}N?.finishApp()}
 function clamp(x,a,b){return Math.min(b,Math.max(a,x))}
@@ -100,10 +100,10 @@ function applySettings(){
   if(settings.customFont?.file&&/^[a-f0-9]{64}\.(ttf|otf)$/.test(settings.customFont.file)){
     let custom=$("customFontStyle");if(!custom){custom=node("style");custom.id="customFontStyle";document.head.append(custom)}custom.textContent="@font-face{font-family:QuietCustom;src:url('/font/"+settings.customFont.file+"')}";
   }
-  if(book){N?.brightness(Number(settings.brightness));N?.readMode(true,hidden,settings.volume)}
+  if(book){N?.brightness(Number(settings.brightness));N?.readMode(true,hidden,settings.volume,settings.keepScreenOn)}
 }
 function applyChrome(relayout){
-  if(!book)return;const anchor=relayout?readingLocation():null;$("chrome").hidden=hidden;N?.readMode(true,hidden,settings.volume);
+  if(!book)return;const anchor=relayout?readingLocation():null;$("chrome").hidden=hidden;N?.readMode(true,hidden,settings.volume,settings.keepScreenOn);
   if(anchor){updateBook({position:anchor});setTimeout(()=>{if(book)layoutPages(anchor)},120)}
 }
 function chapterRaw(i){return N?safeParse(N.chapter(book.id,i),{error:tr("Falha ao ler a seção.")}):{error:tr("Leitor nativo indisponível.")}}
@@ -378,7 +378,7 @@ function openSettings(){
   slider(tr("Tamanho da fonte"),"size",12,40,1,v=>v+" sp");slider(tr("Espaçamento entre linhas"),"line",1,2.6,.1,v=>Number(v).toFixed(1)+"×");slider(tr("Espaçamento entre palavras"),"word",0,14,1,v=>v+" px");slider(tr("Espaçamento entre letras"),"letter",0,3,.2,v=>Number(v).toFixed(1)+" px");slider(tr("Espaçamento entre parágrafos"),"paragraph",0,2,.1,v=>Number(v).toFixed(1)+" em");slider(tr("Margens laterais"),"margin",8,50,1,v=>v+" px");slider(tr("Margens verticais"),"vpad",8,55,1,v=>v+" px");
   choose(tr("Alinhamento"),"align",[["left",tr("À esquerda")],["justify",tr("Justificado")],["center",tr("Centralizado")],["right",tr("À direita")]]);choose(tr("Peso da fonte"),"weight",[[400,"Regular"],[500,tr("Médio")],[600,tr("Seminegrito")],[700,tr("Negrito")]]);c.append(node("div","section-label",tr("Comportamento")));
   function check(label,key){const row=node("label","check-row");row.append(node("span","",label));const input=node("input");input.type="checkbox";input.checked=!!settings[key];input.onchange=()=>settingChange(key,input.checked,readingLocation());row.append(input);c.append(row)}
-  check(tr("Começar com os controles ocultos"),"hideOnOpen");check(tr("Virar páginas deslizando"),"swipe");check(tr("Virar páginas com botões de volume"),"volume");
+  check(tr("Manter a tela ligada durante a leitura"),"keepScreenOn");check(tr("Começar com os controles ocultos"),"hideOnOpen");check(tr("Virar páginas deslizando"),"swipe");check(tr("Virar páginas com botões de volume"),"volume");
   slider(tr("Brilho da leitura"),"brightness",-1,1,.05,v=>v<0?tr("Sistema"):Math.round(v*100)+"%");
   c.append(node("p","info",tr("Toque no centro para mostrar ou ocultar os controles. Toque no lado esquerdo ou direito para virar a página. Não há animações de transição.")));
   c.append(button(tr("Restaurar configurações de leitura"),()=>{const pos=readingLocation();settings={...DEFAULTS,language:settings.language,customFont:settings.customFont};applySettings();if(book){layoutPages(pos);scheduleSave()}saveSettings();openSettings()},"secondary full"));sheet(tr("Ajustes de leitura"),c)
