@@ -79,7 +79,7 @@ public class MainActivity extends Activity {
     private synchronized void persist()throws Exception{
         File tmp=new File(getFilesDir(),"library.tmp");
         try(FileOutputStream out=new FileOutputStream(tmp)){out.write(state.toString().getBytes(StandardCharsets.UTF_8));out.getFD().sync();}
-        if(!tmp.renameTo(stateFile))throw new IOException("Não foi possível salvar a biblioteca.");
+        if(!tmp.renameTo(stateFile))throw new IOException(tr("Não foi possível salvar a biblioteca.","Unable to save the library."));
     }
     private static byte[] readFile(File f,long max)throws Exception{try(InputStream in=new FileInputStream(f);ByteArrayOutputStream out=new ByteArrayOutputStream()){Epub.copy(in,out,max);return out.toByteArray();}}
     private synchronized JSONObject find(String id){
@@ -101,7 +101,7 @@ public class MainActivity extends Activity {
     }
     private String filename(Uri uri){
         try(Cursor c=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){if(c!=null&&c.moveToFirst()&&!c.isNull(0))return c.getString(0);}catch(Exception ignored){}
-        String name=uri.getLastPathSegment();return name==null?"Livro.epub":name;
+        String name=uri.getLastPathSegment();return name==null?tr("Livro.epub","Book.epub"):name;
     }
     private static String digest(File f)throws Exception{
         MessageDigest md=MessageDigest.getInstance("SHA-256");
@@ -109,12 +109,12 @@ public class MainActivity extends Activity {
         StringBuilder sb=new StringBuilder();for(byte b:md.digest())sb.append(String.format(Locale.ROOT,"%02x",b&255));return sb.toString();
     }
     private void importFile(Uri uri){
-        tell("busy","Preparando EPUB…");
+        tell("busy",tr("Preparando EPUB…","Preparing EPUB…"));
         io.execute(()->{
             File tmp=null;
             try{
                 tmp=File.createTempFile("import_",".epub",tempDir);
-                try(InputStream in=getContentResolver().openInputStream(uri);OutputStream out=new FileOutputStream(tmp)){if(in==null)throw new IOException("Arquivo indisponível.");Epub.copy(in,out,Epub.MAX_FILE);}
+                try(InputStream in=getContentResolver().openInputStream(uri);OutputStream out=new FileOutputStream(tmp)){if(in==null)throw new IOException(tr("Arquivo indisponível.","File unavailable."));Epub.copy(in,out,Epub.MAX_FILE);}
                 String id=digest(tmp);JSONObject existing=find(id);
                 if(existing!=null&&new File(booksDir,id+".epub").isFile()){tmp.delete();tell("openExisting",id);return;}
                 Epub epub=new Epub(tmp,id,filename(uri));synchronized(this){if(pending!=null&&pending.file!=tmp)pending.file.delete();pending=epub;}
@@ -122,14 +122,32 @@ public class MainActivity extends Activity {
             }catch(Exception e){if(tmp!=null)tmp.delete();tell("error",message(e));}
         });
     }
-    private String message(Exception e){String m=e.getMessage();return m==null?"Não foi possível concluir a operação.":m;}
+    private synchronized boolean english(){
+        JSONObject prefs=state.optJSONObject("settings");String lang=prefs==null?"system":prefs.optString("language","system");
+        return "en".equals(lang)||("system".equals(lang)&&!"pt".equalsIgnoreCase(Locale.getDefault().getLanguage()));
+    }
+    private String tr(String pt,String en){return english()?en:pt;}
+    private String message(Exception e){String m=e.getMessage();return m==null?tr("Não foi possível concluir a operação.","Unable to complete the operation."):translateEpubMessage(m);}
+    private String translateEpubMessage(String msg){
+        if(!english())return msg;
+        switch(msg){
+            case "EPUB contém arquivos demais.": return "The EPUB contains too many files.";
+            case "Este arquivo não é um EPUB válido.": return "This file is not a valid EPUB.";
+            case "Pacote EPUB ausente.": return "EPUB package document missing.";
+            case "Nenhuma seção de texto legível no EPUB.": return "No readable text sections found in the EPUB.";
+            case "EPUB protegido por DRM não é suportado.": return "DRM-protected EPUBs are not supported.";
+            case "Recurso muito grande.": return "Resource is too large.";
+            case "Limite de tamanho excedido.": return "Size limit exceeded.";
+            default: return msg;
+        }
+    }
     private WebResourceResponse serve(Uri u){
         try{
             if(!"https".equals(u.getScheme())||!"quietreader.local".equals(u.getHost()))return blocked();
             String path=u.getPath();
             if(path==null)return blocked();
             if(path.startsWith("/app/")){
-                String name=path.substring(5);if(!Arrays.asList("index.html","style.css","reader.js").contains(name))return blocked();
+                String name=path.substring(5);if(!Arrays.asList("index.html","style.css","reader.js","i18n.js").contains(name))return blocked();
                 Map<String,String> headers=new HashMap<>();headers.put("Cache-Control","no-store");headers.put("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; media-src 'self'; base-uri 'none'; form-action 'none'; frame-src 'none'; object-src 'none'");
                 return new WebResourceResponse(name.endsWith(".js")?"application/javascript":name.endsWith(".css")?"text/css":"text/html","UTF-8",200,"OK",headers,getAssets().open(name));
             }
@@ -151,6 +169,7 @@ public class MainActivity extends Activity {
     private WebResourceResponse blocked(){return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));}
 
     public class Bridge{
+        @JavascriptInterface public String deviceLanguage(){return "pt".equalsIgnoreCase(Locale.getDefault().getLanguage())?"pt-BR":"en";}
         @JavascriptInterface public String getState(){synchronized(MainActivity.this){return state.toString();}}
         @JavascriptInterface public void ready(){runOnUiThread(()->{ready=true;if(!queued.isEmpty()){Uri u=queued.get(0);queued.clear();importFile(u);}});}
         @JavascriptInterface public void pick(){runOnUiThread(()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/epub+zip","application/octet-stream","application/zip"});startActivityForResult(i,PICK);});}
@@ -171,7 +190,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void cancelImport(){synchronized(MainActivity.this){if(pending!=null)pending.file.delete();pending=null;}}
         @JavascriptInterface public String chapter(String id,int chapter){
             try{
-                JSONObject meta=bookMeta(id);File f=bookFile(id);if(meta==null||f==null)throw new IOException("Livro indisponível.");
+                JSONObject meta=bookMeta(id);File f=bookFile(id);if(meta==null||f==null)throw new IOException(tr("Livro indisponível.","Book unavailable."));
                 String path=meta.getJSONArray("chapters").getJSONObject(chapter).getString("path");
                 try(ZipFile z=new ZipFile(f)){
                     byte[] raw=Epub.bytes(z,path,12*1024*1024);
@@ -186,20 +205,20 @@ public class MainActivity extends Activity {
                 JSONObject b=bookMeta(id);if(b==null)return;JSONObject changes=new JSONObject(patch);
                 for(String key:new String[]{"position","annotations","bookmarks","collection","finished","lastOpened"})if(changes.has(key))b.put(key,changes.get(key));
                 if(find(id)!=null)persist();
-            }catch(Exception e){toast("Falha ao salvar alterações.");}}
+            }catch(Exception e){toast(tr("Falha ao salvar alterações.","Unable to save changes."));}}
         }
-        @JavascriptInterface public void settings(String json){synchronized(MainActivity.this){try{state.put("settings",new JSONObject(json));persist();}catch(Exception e){toast("Falha ao salvar preferências.");}}}
+        @JavascriptInterface public void settings(String json){synchronized(MainActivity.this){try{state.put("settings",new JSONObject(json));persist();}catch(Exception e){toast(tr("Falha ao salvar preferências.","Unable to save preferences."));}}}
         @JavascriptInterface public void remove(String id){synchronized(MainActivity.this){try{
             JSONArray a=state.getJSONArray("books");for(int i=0;i<a.length();i++)if(id.equals(a.getJSONObject(i).optString("id"))){a.remove(i);persist();new File(booksDir,id+".epub").delete();break;}
-        }catch(Exception e){toast("Falha ao remover livro.");}}}
+        }catch(Exception e){toast(tr("Falha ao remover livro.","Unable to remove book."));}}}
         @JavascriptInterface public void readMode(boolean mode,boolean hide,boolean volume){
             runOnUiThread(()->{reading=mode;hidden=hide;volumeKeys=volume;applyImmersive();});
         }
         @JavascriptInterface public void brightness(float value){runOnUiThread(()->{WindowManager.LayoutParams p=getWindow().getAttributes();p.screenBrightness=value<0?-1:Math.max(0.02f,Math.min(1,value));getWindow().setAttributes(p);});}
-        @JavascriptInterface public void copy(String text){runOnUiThread(()->{((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Citação",text));toast("Texto copiado");});}
-        @JavascriptInterface public void shareText(String text){runOnUiThread(()->{Intent share=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text);startActivity(Intent.createChooser(share,"Compartilhar citação"));});}
+        @JavascriptInterface public void copy(String text){runOnUiThread(()->{((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText(tr("Citação","Quote"),text));toast(tr("Texto copiado","Text copied"));});}
+        @JavascriptInterface public void shareText(String text){runOnUiThread(()->{Intent share=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text);startActivity(Intent.createChooser(share,tr("Compartilhar citação","Share quote")));});}
         @JavascriptInterface public void shareQuote(String text,String title,String author,String theme){io.execute(()->{try{makeQuote(text,title,author,theme);}catch(Exception e){toast(message(e));}});}
-        @JavascriptInterface public void exportNotes(String data){exportText=data;runOnUiThread(()->startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("text/markdown").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"QuietReader-Anotacoes.md"),NOTES));}
+        @JavascriptInterface public void exportNotes(String data){exportText=data;runOnUiThread(()->startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("text/markdown").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,tr("QuietReader-Anotacoes.md","QuietReader-Annotations.md")),NOTES));}
         @JavascriptInterface public void backup(){runOnUiThread(()->startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/zip").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"QuietReader-Backup.zip"),BACKUP));}
         @JavascriptInterface public void restore(){runOnUiThread(()->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/zip").addCategory(Intent.CATEGORY_OPENABLE),RESTORE));}
         @JavascriptInterface public void font(){runOnUiThread(()->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),FONT));}
@@ -215,13 +234,13 @@ public class MainActivity extends Activity {
             if(u!=null)importFile(u);return;
         }
         if(u==null)return;
-        if(req==NOTES){String text=exportText;io.execute(()->{try(OutputStream out=getContentResolver().openOutputStream(u)){if(out==null)throw new IOException();out.write(text.getBytes(StandardCharsets.UTF_8));toast("Anotações exportadas");}catch(Exception e){toast("Falha ao exportar.");}});}
+        if(req==NOTES){String text=exportText;io.execute(()->{try(OutputStream out=getContentResolver().openOutputStream(u)){if(out==null)throw new IOException();out.write(text.getBytes(StandardCharsets.UTF_8));toast(tr("Anotações exportadas","Annotations exported"));}catch(Exception e){toast(tr("Falha ao exportar.","Export failed."));}});}
         if(req==BACKUP)io.execute(()->backupTo(u));
         if(req==RESTORE)io.execute(()->restoreFrom(u));
         if(req==FONT)io.execute(()->importFont(u));
     }
     private void bulkImport(List<Uri> list){
-        tell("busy","Importando livros…");io.execute(()->{
+        tell("busy",tr("Importando livros…","Importing books…"));io.execute(()->{
             int ok=0,fail=0,duplicate=0;
             for(Uri u:list){File tmp=null;try{
                 tmp=File.createTempFile("bulk_",".epub",tempDir);
@@ -231,21 +250,21 @@ public class MainActivity extends Activity {
                 try(InputStream in=new FileInputStream(tmp);OutputStream out=new FileOutputStream(dest)){Epub.copy(in,out,Epub.MAX_FILE);}
                 synchronized(this){state.getJSONArray("books").put(epub.meta);persist();}ok++;
             }catch(Exception e){fail++;}finally{if(tmp!=null)tmp.delete();}}
-            tell("refresh",ok+" adicionado(s), "+duplicate+" repetido(s), "+fail+" inválido(s).");
+            tell("refresh",ok+tr(" adicionado(s), "," added, ")+duplicate+tr(" repetido(s), "," duplicate(s), ")+fail+tr(" inválido(s)."," invalid."));
         });
     }
     private void backupTo(Uri u){
-        tell("busy","Criando backup…");
+        tell("busy",tr("Criando backup…","Creating backup…"));
         try(ZipOutputStream z=new ZipOutputStream(getContentResolver().openOutputStream(u))){
             JSONObject snapshot; synchronized(this){snapshot=new JSONObject(state.toString());}
             z.putNextEntry(new ZipEntry("library.json"));z.write(snapshot.toString().getBytes(StandardCharsets.UTF_8));z.closeEntry();
-            JSONArray a=snapshot.getJSONArray("books");for(int i=0;i<a.length();i++){String id=a.getJSONObject(i).getString("id");File f=new File(booksDir,id+".epub");if(!f.isFile())throw new IOException("Livro ausente no armazenamento.");z.putNextEntry(new ZipEntry("books/"+id+".epub"));try(InputStream in=new FileInputStream(f)){Epub.copy(in,z,Epub.MAX_FILE);}z.closeEntry();}
+            JSONArray a=snapshot.getJSONArray("books");for(int i=0;i<a.length();i++){String id=a.getJSONObject(i).getString("id");File f=new File(booksDir,id+".epub");if(!f.isFile())throw new IOException(tr("Livro ausente no armazenamento.","Book missing from storage."));z.putNextEntry(new ZipEntry("books/"+id+".epub"));try(InputStream in=new FileInputStream(f)){Epub.copy(in,z,Epub.MAX_FILE);}z.closeEntry();}
             for(File f:fontDir.listFiles()){if(!f.isFile())continue;z.putNextEntry(new ZipEntry("fonts/"+f.getName()));try(InputStream in=new FileInputStream(f)){Epub.copy(in,z,20*1024*1024);}z.closeEntry();}
-            tell("refresh","Backup salvo.");
-        }catch(Exception e){tell("error","Falha no backup: "+message(e));}
+            tell("refresh",tr("Backup salvo.","Backup saved."));
+        }catch(Exception e){tell("error",tr("Falha no backup: ","Backup failed: ")+message(e));}
     }
     private void restoreFrom(Uri u){
-        tell("busy","Restaurando backup…");File archive=null;
+        tell("busy",tr("Restaurando backup…","Restoring backup…"));File archive=null;
         try{
             archive=File.createTempFile("backup_",".zip",tempDir);
             try(InputStream in=getContentResolver().openInputStream(u);OutputStream out=new FileOutputStream(archive)){Epub.copy(in,out,2L*1024*1024*1024);}
@@ -259,7 +278,7 @@ public class MainActivity extends Activity {
                     try{
                         try(InputStream in=z.getInputStream(entry);OutputStream out=new FileOutputStream(f)){Epub.copy(in,out,Epub.MAX_FILE);}
                         if(!id.equals(digest(f)))continue;
-                        Epub epub=new Epub(f,id,b.optString("filename","Livro.epub"));
+                        Epub epub=new Epub(f,id,b.optString("filename",tr("Livro.epub","Book.epub")));
                         for(String key:new String[]{"position","annotations","bookmarks","collection","finished","lastOpened"})if(b.has(key))epub.meta.put(key,b.get(key));
                         File dest=new File(booksDir,id+".epub");
                         try(InputStream in=new FileInputStream(f);OutputStream out=new FileOutputStream(dest)){Epub.copy(in,out,Epub.MAX_FILE);}
@@ -268,8 +287,8 @@ public class MainActivity extends Activity {
                 }
                 Enumeration<? extends ZipEntry> entries=z.entries();while(entries.hasMoreElements()){ZipEntry e=entries.nextElement();if(e.getName().matches("fonts/[a-f0-9]{64}\\.(ttf|otf)")){File f=new File(fontDir,e.getName().substring(6));try(InputStream in=z.getInputStream(e);OutputStream out=new FileOutputStream(f)){Epub.copy(in,out,20*1024*1024);}}}
                 synchronized(this){if(old.optJSONObject("settings")!=null){state.put("settings",old.getJSONObject("settings"));persist();}}
-            }tell("refresh","Backup restaurado: "+added+" novo(s) livro(s). Livros já existentes foram preservados.");
-        }catch(Exception e){tell("error","Falha ao restaurar: "+message(e));}finally{if(archive!=null)archive.delete();}
+            }tell("refresh",tr("Backup restaurado: ","Backup restored: ")+added+tr(" novo(s) livro(s). Livros já existentes foram preservados."," new book(s). Existing books have been preserved."));
+        }catch(Exception e){tell("error",tr("Falha ao restaurar: ","Restore failed: ")+message(e));}finally{if(archive!=null)archive.delete();}
     }
     private void importFont(Uri u){
         File f=null;try{String name=filename(u);String ext=name.toLowerCase(Locale.ROOT).endsWith(".otf")?".otf":".ttf";
@@ -277,11 +296,11 @@ public class MainActivity extends Activity {
             Typeface.createFromFile(f);String stored=digest(f)+ext;File dest=new File(fontDir,stored);
             try(InputStream in=new FileInputStream(f);OutputStream out=new FileOutputStream(dest)){Epub.copy(in,out,20*1024*1024);}
             tell("fontImported",new JSONObject().put("name",name).put("file",stored).toString());
-        }catch(Exception e){tell("error","Fonte inválida ou incompatível.");}finally{if(f!=null)f.delete();}
+        }catch(Exception e){tell("error",tr("Fonte inválida ou incompatível.","Invalid or incompatible font."));}finally{if(f!=null)f.delete();}
     }
     private void makeQuote(String text,String title,String author,String style)throws Exception{
-        text=text.trim();if(text.isEmpty())throw new IOException("Selecione um trecho.");
-        if(text.length()>3000)throw new IOException("Selecione até 3.000 caracteres para uma imagem legível.");
+        text=text.trim();if(text.isEmpty())throw new IOException(tr("Selecione um trecho.","Select a passage."));
+        if(text.length()>3000)throw new IOException(tr("Selecione até 3.000 caracteres para uma imagem legível.","Select up to 3,000 characters for a readable image."));
         int bg=style.equals("white")?Color.rgb(250,249,245):style.equals("sepia")?Color.rgb(239,227,204):Color.rgb(16,16,16);
         int fg=style.equals("white")?Color.rgb(29,29,29):style.equals("sepia")?Color.rgb(75,52,37):Color.rgb(240,240,240);
         int accent=style.equals("black")?Color.rgb(173,157,116):Color.rgb(139,111,66);
@@ -292,7 +311,7 @@ public class MainActivity extends Activity {
         String source=title+"\n"+author;
         StaticLayout footer=StaticLayout.Builder.obtain(source,0,source.length(),attribution,content).setLineSpacing(6,1).build();
         int height=Math.max(450,pad+65+layout.getHeight()+60+footer.getHeight()+pad);
-        if(height>5500)throw new IOException("Trecho muito longo para exportar como imagem.");
+        if(height>5500)throw new IOException(tr("Trecho muito longo para exportar como imagem.","Passage too long to export as an image."));
         Bitmap bitmap=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(bitmap);c.drawColor(bg);
         Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);paint.setColor(accent);paint.setTextSize(95);paint.setTypeface(Typeface.create("serif",Typeface.NORMAL));c.drawText("“",pad,pad+60,paint);
         c.save();c.translate(pad,pad+65);layout.draw(c);c.restore();
@@ -301,6 +320,6 @@ public class MainActivity extends Activity {
         File dir=new File(getCacheDir(),"quotes");dir.mkdirs();File file=new File(dir,"quote_"+System.currentTimeMillis()+".png");
         try(OutputStream out=new FileOutputStream(file)){bitmap.compress(Bitmap.CompressFormat.PNG,100,out);}bitmap.recycle();
         Uri uri=Uri.parse("content://app.quietreader.quotes/"+file.getName());
-        runOnUiThread(()->{Intent share=new Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM,uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);share.setClipData(ClipData.newRawUri("Citação",uri));startActivity(Intent.createChooser(share,"Compartilhar imagem"));});
+        runOnUiThread(()->{Intent share=new Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM,uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);share.setClipData(ClipData.newRawUri(tr("Citação","Quote"),uri));startActivity(Intent.createChooser(share,tr("Compartilhar imagem","Share image")));});
     }
 }

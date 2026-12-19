@@ -1,4 +1,4 @@
-# Validação da versão 0.2.0
+# Validação da versão 0.3.0
 
 - APK: compilado para Android (minSdk 26, targetSdk 34) e verificado com assinatura APK v2/v3.
 - Parser EPUB: metadados, spine, sumário EPUB3, âncora, UTF-8 e normalização de caminho — aprovados na v0.1.0; teste repetido na v0.2.0.
@@ -7,3 +7,5 @@
 - Contador oculto na tela limpa e visível nos controles — aprovado.
 - Nenhum erro JavaScript não tratado durante o teste automatizado.
 - Não validado em Android físico: abertura pelo gerenciador de arquivos, compartilhamento PNG, seleção nativa, backup/restauração e diferenças de WebView/dispositivos.
+
+- Language selector: tested both English and Brazilian Portuguese, including switching without losing the library or reading settings. Both language test suites passed.

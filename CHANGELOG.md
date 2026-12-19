@@ -1,4 +1,11 @@
-# Histórico de versões
+# Changelog / Histórico de versões
+
+## 0.3.0 — 18 December 2026
+
+- Bilingual English and Brazilian Portuguese interface with a language selector and system-language mode.
+- Open-source project documentation, privacy statement, installation guide, contribution and security policies, and MIT license.
+- Same package ID and signing identity; book data and annotations retained.
+- English and Portuguese UI regression tests.
 
 ## 0.2.0 — 18/12/2026
 
